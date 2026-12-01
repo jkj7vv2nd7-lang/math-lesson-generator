@@ -17,7 +17,8 @@ import tempfile
 from urllib.parse import quote as _urlquote
 
 from templates import generate_problems, UNIT_META, REN_PATTERNS
-from mathomml import split_segments, omath_xml, math_nodes_xml, mathjax_html
+from mathomml import (split_segments, omath_xml, math_nodes_xml, mathjax_html,
+                      math_to_tex)
 
 if getattr(sys, "frozen", False):
     # PyInstaller EXE: テンプレートは展開先、保存データはEXE隣に置く
@@ -124,6 +125,15 @@ def add_system_equations(paragraph, eq1_text, eq2_text, size=11):
     except Exception:
         run = paragraph.add_run("｛ " + eq1_text + " / " + eq2_text)
         set_run_font(run, font_size=11)
+
+
+def _system_equations_tex(eq1_text, eq2_text):
+    """連立方程式の組版イメージ (プレビュー用): 左中カッコで2式を囲む MathJax 表示。
+    Word 出力の add_system_equations と見た目をそろえるためのもの。"""
+    t1 = math_to_tex(eq1_text)
+    t2 = math_to_tex(eq2_text)
+    return (r"\(\left\{\begin{array}{l}" + t1 + r"\text{…①}\\" + t2 +
+            r"\text{…②}\end{array}\right.\)")
 
 
 def add_rich_text(paragraph, text, font_size=10.5, is_italic=False, is_bold=False,
@@ -498,9 +508,20 @@ def get_params(form):
             "cover": cover, "points": points}
 
 
+def _normalize_text(s):
+    """編集判定用の正規化: 改行コードと前後の空白の違いを吸収する。"""
+    return (s or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
 def apply_edits(problems, form):
     """プレビュー画面で編集された q/hint/answer を問題リストに反映する。
-    フィールド名: q_<no>, hint_<no>, ans_<no>。空欄は元の値のまま。"""
+    フィールド名: q_<no>, hint_<no>, ans_<no>。空欄は元の値のまま。
+    送信された問題文が生成時の問題文と同一なら「書き換えなし」とみなし、
+    q_edited を立てない (連立方程式・方程式の eq1/eq2 経路を維持するため。
+    プレビュー欄は初期値入りで送信されるので、同一判定がないと
+    eq1/eq2 経路が常時無効になってしまう)。実際に書き換えられた場合は
+    従来どおり編集後のテキストで出力する (古い eq1/eq2 で表示して
+    内容が食い違う事故を防ぐ)。"""
     get = form.get if hasattr(form, "get") else lambda k, d="": d
     for pb in problems:
         no = pb["no"]
@@ -508,13 +529,16 @@ def apply_edits(problems, form):
         h = get(f"hint_{no}", "")
         a = get(f"ans_{no}", "")
         if isinstance(q, str) and q.strip():
-            pb["q"] = q.strip()
-            pb["q_edited"] = True
-            # 連立OMML用に2行形式なら eq1/eq2 も更新を試みる
-            lines = [ln.strip() for ln in q.strip().splitlines() if ln.strip()]
-            if len(lines) >= 2 and ("=" in lines[0] and "=" in lines[1]):
-                pb["eq1"] = lines[0].rstrip("…①").rstrip("…1").strip()
-                pb["eq2"] = lines[1].rstrip("…②").rstrip("…2").strip()
+            if _normalize_text(q) == _normalize_text(pb.get("q", "")):
+                pass  # 書き換えなし: q・q_edited とも生成時のまま
+            else:
+                pb["q"] = q.strip()
+                pb["q_edited"] = True
+                # 連立OMML用に2行形式なら eq1/eq2 も更新を試みる
+                lines = [ln.strip() for ln in q.strip().splitlines() if ln.strip()]
+                if len(lines) >= 2 and ("=" in lines[0] and "=" in lines[1]):
+                    pb["eq1"] = lines[0].rstrip("…①").rstrip("…1").strip()
+                    pb["eq2"] = lines[1].rstrip("…②").rstrip("…2").strip()
         if isinstance(h, str) and h.strip():
             pb["hint"] = h.strip()
         if isinstance(a, str) and a.strip():
@@ -603,7 +627,11 @@ def preview():
     for pb in problems:
         pb["fig_img"] = _problem_fig_datauri(pb, p["unit"])
         # 数式の組版イメージ (MathJax で表示。テキスト欄とは別に表示する)
-        pb["q_tex"] = mathjax_html(pb["q"])
+        # 連立方程式は Word 出力と同様に左中カッコで2式を囲んで表示する
+        if p["unit"] == "中2_連立方程式" and pb.get("eq1") and pb.get("eq2"):
+            pb["q_tex"] = _system_equations_tex(pb["eq1"], pb["eq2"])
+        else:
+            pb["q_tex"] = mathjax_html(pb["q"])
         pb["ans_tex"] = mathjax_html(pb.get("answer", ""))
         pb["hint_tex"] = mathjax_html(pb["hint"]) if pb.get("hint") else ""
     return render_template("index.html", units=UNIT_META, ren_patterns=REN_PATTERNS,

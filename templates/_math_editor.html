@@ -1,0 +1,1155 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+.me-btn { margin-top:4px; background:#ebf8ff; color:#2b6cb0; border:1px solid #90cdf4; border-radius:6px;
+  padding:4px 10px; font-size:12px; font-weight:bold; cursor:pointer; }
+.me-btn:hover { background:#bee3f8; }
+.me-overlay { display:none; position:fixed; inset:0; background:rgba(26,54,93,.45); z-index:200;
+  align-items:flex-start; justify-content:center; overflow-y:auto; }
+.me-overlay.open { display:flex; }
+.me-panel { background:#fff; border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.3);
+  width:min(680px, 94vw); margin:36px 0; padding:16px 18px; }
+.me-panel h3 { margin:0 0 4px; color:var(--navy); font-size:16px; }
+.me-panel .me-sub { font-size:12px; color:#718096; margin:0 0 10px; line-height:1.6; }
+.me-view { border:2px solid var(--blue); border-radius:8px; padding:10px 12px; min-height:64px;
+  font-size:24px; overflow-x:auto; cursor:text; background:#f7fafc; }
+.me-view:focus { outline:3px solid #bee3f8; }
+.me-view .raw-latex { font-family:monospace; font-size:15px; color:#a33; white-space:pre-wrap; }
+.me-status { font-size:12px; color:#4a5568; margin:6px 0 10px; min-height:16px; }
+.me-row { display:flex; gap:6px; margin:8px 0; flex-wrap:wrap; }
+.me-row input[type=text] { flex:1; min-width:200px; padding:9px; border:1px solid var(--line);
+  border-radius:6px; font-size:15px; }
+.me-row button, .me-tpl button { border:1px solid var(--line); background:#fff; border-radius:6px;
+  padding:8px 12px; font-size:13px; cursor:pointer; }
+.me-row button.go { background:var(--blue); color:#fff; border-color:var(--blue); font-weight:bold; }
+.me-tpl { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+.me-tpl .lbl { font-size:12px; color:#718096; align-self:center; }
+.me-cand { display:none; gap:6px; flex-wrap:wrap; margin:6px 0; }
+.me-cand.open { display:flex; }
+.me-cand button { background:#fffaf0; border:1px solid #ecc94b; color:#744210; border-radius:14px;
+  padding:5px 12px; font-size:13px; cursor:pointer; }
+.me-cand button small { color:#a07c2c; margin-left:4px; }
+.me-plain { background:#f7fafc; border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px;
+  font-size:13px; margin:10px 0 4px; }
+.me-plain code { font-family:monospace; font-size:14px; background:#edf2f7; padding:1px 5px; border-radius:4px; }
+.me-warn { margin:6px 0; padding:0; list-style:none; font-size:13px; }
+.me-warn li.err { color:#c53030; font-weight:bold; }
+.me-warn li.warn { color:#b7791f; }
+.me-foot { display:flex; gap:8px; margin-top:12px; }
+.me-foot button { border:none; border-radius:6px; padding:11px 16px; font-size:14px; font-weight:bold; cursor:pointer; }
+.me-foot .ins { background:#38a169; color:#fff; }
+.me-foot .ins:disabled { background:#a0aec0; cursor:not-allowed; }
+.me-foot .sub { background:#edf2f7; color:#4a5568; }
+@media print { .me-overlay, .me-btn { display:none !important; } }
+</style>
+
+<div class="me-overlay" id="meOverlay" aria-hidden="true">
+  <div class="me-panel" role="dialog" aria-label="数式入力エディタ">
+    <h3>数式入力エディタ <span id="meTargetLabel" style="font-size:12px;color:#718096;"></span></h3>
+    <p class="me-sub">下の「読み・式」欄に、読み（例：3ぶんの2、るーと2、しぐま は使えません）や
+      x^2 のような式を入力して Enter を押すと、組版プレビューに変換されます。
+      プレビューをクリックすると、/ で分数・^ で累乗・Tab で枠移動などのキー操作もできます。
+      最後に「挿入する」で、いつもの表記（2/3、√2、x²）に直して欄へ入れます。</p>
+    <div class="me-view" id="meView" tabindex="0" title="クリックするとキー操作で編集できます"></div>
+    <div class="me-status" id="meStatus"></div>
+    <div class="me-row">
+      <input type="text" id="meYomi" placeholder="読み・式を入力（例：3ぶんの2 ／ るーと2 ／ x^2+3x ／ sqrt）" autocomplete="off">
+      <button type="button" class="go" id="meConvert">変換して追加</button>
+    </div>
+    <div class="me-cand" id="meCand"></div>
+    <div class="me-tpl">
+      <span class="lbl">テンプレート：</span>
+      <button type="button" data-feed="ぶんすう" data-conv="1">分数</button>
+      <button type="button" data-feed="るーと" data-conv="1">√ 根号</button>
+      <button type="button" data-feed="^" data-conv="0">x² 累乗</button>
+      <button type="button" data-feed="(" data-conv="0">（ ）括弧</button>
+      <button type="button" data-feed="ぱい" data-conv="1">π</button>
+      <button type="button" data-feed="*" data-conv="0">×</button>
+      <button type="button" data-feed="わる" data-conv="1">÷</button>
+      <button type="button" data-feed="ぷらすまいなす" data-conv="1">±</button>
+    </div>
+    <div class="me-plain">挿入される表記：<code id="mePlain">（まだ入力がありません）</code></div>
+    <ul class="me-warn" id="meWarn"></ul>
+    <div class="me-foot">
+      <button type="button" class="ins" id="meInsert">挿入する</button>
+      <button type="button" class="sub" id="meClear">クリア</button>
+      <button type="button" class="sub" id="meCancel">キャンセル</button>
+    </div>
+  </div>
+</div>
+<script>
+// ===== KMS CORE START =====
+'use strict';
+/* ---------- AST constructors (SPEC 3.2 + paren + function) ---------- */
+var __phId = 0;
+function G(children){ return { type:'group', children: children || [] }; }
+function PH(){ return { type:'placeholder', id:'ph' + (++__phId) }; }
+function slotGroup(){ return G([PH()]); }
+function NUM(v){ return { type:'number', value:String(v) }; }
+function TXT(v, variant){ return { type:'text', value:v, variant: variant || 'italic' }; }
+function OP(sym){ return { type:'operator', symbol:sym }; }
+function RAW(latex){ return { type:'raw', latex:latex }; }
+function FRAC(num, den, opts){ opts = opts || {}; var n = { type:'fraction', numerator:num, denominator:den, style:opts.style || 'standard' }; if (opts.whole) n.whole = opts.whole; return n; }
+function ROOT(rad, idx){ var n = { type:'root', radicand:rad }; if (idx) n.index = idx; return n; }
+function SCRIPT(base, sup, sub){ var n = { type:'script', base:base }; if (sup) n.sup = sup; if (sub) n.sub = sub; return n; }
+function BIG(symbol, lower, upper, body){ var n = { type:'bigOperator', symbol:symbol, body: body || slotGroup() }; if (lower) n.lower = lower; if (upper) n.upper = upper; return n; }
+function MAT(rows, bracket){ return { type:'matrix', rows:rows, bracket: bracket || 'paren' }; }
+function VEC(content, style){ return { type:'vector', content:content, style: style || 'arrow_over' }; }
+function PAREN(content, kind){ return { type:'paren', content:content, kind: kind || 'round' }; }
+function FUNC(name, arg){ return { type:'function', name:name, arg: arg || slotGroup() }; }
+function CHEM(formula){ return { type:'chemical', formula:formula }; }
+function BINOM(top, bottom){ return { type:'binom', top:top, bottom:bottom }; }
+function ACCENT(kind, content){ return { type:'accent', kind:kind, content:content }; }
+
+function isEmptySlot(g){ return !!g && g.type === 'group' && (g.children.length === 0 || (g.children.length === 1 && g.children[0].type === 'placeholder')); }
+
+/* ---------- AST -> LaTeX ---------- */
+function slotLatex(g){ return isEmptySlot(g) ? '\\square' : toLaTeX(g); }
+function chemLatex(f){
+  var out = '', i = 0;
+  while (i < f.length){
+    var ch = f.charAt(i);
+    if (/[A-Z]/.test(ch)){
+      var el = ch;
+      if (i + 1 < f.length && /[a-z]/.test(f.charAt(i + 1))){ el += f.charAt(i + 1); i++; }
+      out += '\\mathrm{' + el + '}'; i++;
+    } else if (/[0-9]/.test(ch)){
+      var d = '';
+      while (i < f.length && /[0-9]/.test(f.charAt(i))){ d += f.charAt(i); i++; }
+      out += '_{' + d + '}';
+    } else { out += ch; i++; }
+  }
+  return out;
+}
+function baseLatex(g){
+  if (isEmptySlot(g)) return '\\square';
+  if (g.children.length === 1){
+    var c = g.children[0];
+    if (c.type === 'number' || c.type === 'text' || c.type === 'operator') return toLaTeX(c);
+    return '{' + toLaTeX(c) + '}';
+  }
+  return '{' + toLaTeX(g) + '}';
+}
+function toLaTeX(n){
+  if (!n) return '';
+  switch (n.type){
+    case 'group': return n.children.map(toLaTeX).join('');
+    case 'placeholder': return '\\square';
+    case 'number': return n.value;
+    case 'text': return n.variant === 'roman' ? '\\mathrm{' + n.value + '}' : n.value;
+    case 'operator': return n.symbol;
+    case 'raw': return n.latex;
+    case 'fraction': {
+      var f = '\\frac{' + slotLatex(n.numerator) + '}{' + slotLatex(n.denominator) + '}';
+      if (n.whole) return (n.whole.type === 'group' ? slotLatex(n.whole) : toLaTeX(n.whole)) + f;
+      return f;
+    }
+    case 'root': return n.index ? '\\sqrt[' + slotLatex(n.index) + ']{' + slotLatex(n.radicand) + '}' : '\\sqrt{' + slotLatex(n.radicand) + '}';
+    case 'script': {
+      var s = baseLatex(n.base);
+      if (n.sub) s += '_{' + slotLatex(n.sub) + '}';
+      if (n.sup) s += '^{' + slotLatex(n.sup) + '}';
+      return s;
+    }
+    case 'bigOperator': {
+      var m = { sum:'\\sum', prod:'\\prod', int:'\\int', lim:'\\lim' }[n.symbol] || '';
+      var b = m;
+      if (n.lower) b += '_{' + slotLatex(n.lower) + '}';
+      if (n.upper) b += '^{' + slotLatex(n.upper) + '}';
+      if (n.body) b += slotLatex(n.body);
+      return b;
+    }
+    case 'matrix': {
+      var env = { paren:'pmatrix', bracket:'bmatrix', brace:'Bmatrix', cases:'cases', vbar:'vmatrix' }[n.bracket] || 'pmatrix';
+      var rows = n.rows.map(function(r){ return r.map(function(c){ return slotLatex(c); }).join(' & '); }).join(' \\\\ ');
+      return '\\begin{' + env + '}' + rows + '\\end{' + env + '}';
+    }
+    case 'vector': return n.style === 'bold' ? '\\mathbf{' + slotLatex(n.content) + '}' : '\\overrightarrow{' + slotLatex(n.content) + '}';
+    case 'paren': {
+      var p = { round:['\\left(', '\\right)'], square:['\\left[', '\\right]'], brace:['\\left\\{', '\\right\\}'], vbar:['\\left|', '\\right|'], floor:['\\left\\lfloor', '\\right\\rfloor'], ceil:['\\left\\lceil', '\\right\\rceil'], norm:['\\lVert', '\\rVert'] }[n.kind] || ['\\left(', '\\right)'];
+      return p[0] + slotLatex(n.content) + p[1];
+    }
+    case 'function': return '\\' + n.name + '\\left(' + slotLatex(n.arg) + '\\right)';
+    case 'chemical': return chemLatex(n.formula);
+    case 'binom': return '\\binom{' + slotLatex(n.top) + '}{' + slotLatex(n.bottom) + '}';
+    case 'accent': {
+      var a = { bar:'\\overline', hat:'\\hat', tilde:'\\tilde', dot:'\\dot', ddot:'\\ddot', vec:'\\vec' }[n.kind] || '\\overline';
+      return a + '{' + slotLatex(n.content) + '}';
+    }
+  }
+  return '';
+}
+/* ---------- 読み辞書 (200語以上) ----------
+   entry: ['sym', latex] ['func', name] ['txt', value, variant] ['num', value] ['raw', latex] ['tpl', templateId] */
+var DICT = {
+  /* 演算・関係 */
+  'ぷらす':['sym','+'], 'たす':['sym','+'], 'まいなす':['sym','-'], 'ひく':['sym','-'],
+  'かける':['sym','\\times'], 'くろす':['sym','\\times'], 'わる':['sym','\\div'],
+  'いこーる':['sym','='], 'ふとうごう':['sym','\\neq'], 'のっといこーる':['sym','\\neq'],
+  'しょうなり':['sym','<'], 'だいなり':['sym','>'],
+  'いか':['sym','\\leq'], 'いじょう':['sym','\\geq'],
+  'しょうなりいこーる':['sym','\\leq'], 'だいなりいこーる':['sym','\\geq'],
+  'やく':['sym','\\approx'], 'きんじ':['sym','\\approx'],
+  'ぷらすまいなす':['sym','\\pm'], 'まいなすぷらす':['sym','\\mp'],
+  'てんてんてん':['sym','\\cdots'], 'どっと':['sym','\\cdot'], 'ないせき':['sym','\\cdot'],
+  'ぱーせんと':['sym','\\%'], 'わりあい':['sym','\\%'],
+  'ひれい':['sym',':'], 'はんぴれい':['sym',':'], 'ころん':['sym',':'],
+  'かいじょう':['sym','!'], 'にじゅうかいじょう':['sym','!!'],
+  'かぎゃく':['sym','\\rightleftharpoons'], 'はんのう':['sym','\\rightarrow'],
+  /* 矢印・論理・集合 */
+  'やじるし':['sym','\\rightarrow'], 'みぎやじるし':['sym','\\rightarrow'],
+  'ひだりやじるし':['sym','\\leftarrow'], 'うえやじるし':['sym','\\uparrow'], 'したやじるし':['sym','\\downarrow'],
+  'りょうほうやじるし':['sym','\\leftrightarrow'],
+  'かつ':['sym','\\land'], 'または':['sym','\\lor'], 'ひてい':['sym','\\neg'],
+  'ならば':['sym','\\Rightarrow'], 'どうち':['sym','\\Leftrightarrow'],
+  'すべての':['sym','\\forall'], 'そんざいする':['sym','\\exists'],
+  'ぞくする':['sym','\\in'], 'ふくまれる':['sym','\\subset'], 'ぶぶんしゅうごう':['sym','\\subseteq'],
+  'わしゅうごう':['sym','\\cup'], 'せきしゅうごう':['sym','\\cap'], 'くうしゅうごう':['sym','\\emptyset'],
+  'ほしゅうごう':['sym','\\complement'],
+  'ゆえに':['sym','\\therefore'], 'なぜなら':['sym','\\because'], 'しょうめいおわり':['sym','\\blacksquare'],
+  /* ギリシャ文字 */
+  'あるふぁ':['sym','\\alpha'], 'べーた':['sym','\\beta'], 'がんま':['sym','\\gamma'],
+  'でるた':['sym','\\delta'], 'えぷしろん':['sym','\\varepsilon'], 'ぜーた':['sym','\\zeta'],
+  'いーた':['sym','\\eta'], 'しーた':['sym','\\theta'], 'てーた':['sym','\\theta'],
+  'いおた':['sym','\\iota'], 'かっぱ':['sym','\\kappa'], 'らむだ':['sym','\\lambda'],
+  'みゅー':['sym','\\mu'], 'まいくろ':['sym','\\mu'], 'にゅー':['sym','\\nu'],
+  'ぐざい':['sym','\\xi'], 'くしー':['sym','\\xi'], 'おみくろん':['sym','o'],
+  'ぱい':['sym','\\pi'], 'えんしゅうりつ':['sym','\\pi'], 'ろー':['sym','\\rho'],
+  'しぐましょうもじ':['sym','\\sigma'], 'たう':['sym','\\tau'],
+  'ゆぷしろん':['sym','\\upsilon'], 'うぷしろん':['sym','\\upsilon'],
+  'ふぁい':['sym','\\varphi'], 'きー':['sym','\\chi'], 'かい':['sym','\\chi'],
+  'ぷさい':['sym','\\psi'], 'おめが':['sym','\\omega'],
+  'がんまだい':['sym','\\Gamma'], 'でるただい':['sym','\\Delta'], 'らぷらしあん':['sym','\\Delta'],
+  'しーただい':['sym','\\Theta'], 'らむだだい':['sym','\\Lambda'], 'ぐざいだい':['sym','\\Xi'],
+  'ぱいだい':['sym','\\Pi'], 'しぐまだい':['sym','\\Sigma'], 'ふぁいだい':['sym','\\Phi'],
+  'ぷさいだい':['sym','\\Psi'], 'おめがだい':['sym','\\Omega'], 'おーむ':['sym','\\Omega'],
+  /* 幾何・無限 */
+  'さんかく':['sym','\\triangle'], 'さんかっけい':['sym','\\triangle'],
+  'かくど':['sym','\\angle'], 'かど':['sym','\\angle'], 'かく':['sym','\\angle'],
+  'すいちょく':['sym','\\perp'], 'へいこう':['sym','\\parallel'], 'へいこうでない':['sym','\\nparallel'],
+  'ごうどう':['sym','\\equiv'], 'そうじ':['sym','\\sim'], 'えん':['sym','\\bigcirc'],
+  'ど':['raw','^{\\circ}'], 'むげん':['sym','\\infty'], 'むげんだい':['sym','\\infty'], 'むげんしょう':['sym','-\\infty'],
+  /* 関数・解析 */
+  'さいん':['func','sin'], 'こさいん':['func','cos'], 'たんじぇんと':['func','tan'],
+  'こたんじぇんと':['func','cot'], 'せかんと':['func','sec'], 'こせかんと':['func','csc'],
+  'あーくさいん':['func','arcsin'], 'あーくこさいん':['func','arccos'], 'あーくたんじぇんと':['func','arctan'],
+  'はいぱぼりっくさいん':['func','sinh'], 'はいぱぼりっくこさいん':['func','cosh'], 'はいぱぼりっくたんじぇんと':['func','tanh'],
+  'ろぐ':['func','log'], 'たいすう':['func','log'], 'えるえぬ':['func','ln'], 'しぜんたいすう':['func','ln'],
+  'びぶん':['tpl','diff'], 'せきぶん':['tpl','int'], 'きょくげん':['tpl','lim'],
+  'そうわ':['tpl','sum'], 'そうせき':['tpl','prod'],
+  'へんびぶん':['sym','\\partial'], 'らうんどでぃー':['sym','\\partial'],
+  'なぶら':['sym','\\nabla'], 'こうばい':['sym','\\nabla'], 'だいばーじぇんす':['raw','\\nabla\\cdot'],
+  'でぃー':['txt','d','roman'],
+  'ねいぴあ':['txt','e'], 'ねいぴあすう':['txt','e'], 'きょすうたんい':['txt','i'], 'あい':['txt','i'],
+  /* 構造テンプレート */
+  'ぶんすう':['tpl','frac'], 'たいぶんすう':['tpl','mixed'], 'るーと':['tpl','root'], 'へいほうこん':['tpl','root'],
+  'ぜったいち':['tpl','abs'], 'がうすきごう':['tpl','floor'], 'てんじょうかんすう':['tpl','ceil'], 'のるむ':['tpl','norm'],
+  'くみあわせ':['tpl','binom'], 'にこうていり':['tpl','binom'],
+  'きょうやく':['tpl','bar'], 'へいきん':['tpl','bar'],
+  'はっと':['tpl','hat'], 'ちるだ':['tpl','tilde'], 'どっとうえ':['tpl','dot'], 'だぶるどっと':['tpl','ddot'], 'べくとるきごう':['tpl','vec'],
+  /* 数詞 */
+  'れい':['num','0'], 'ぜろ':['num','0'], 'いち':['num','1'], 'に':['num','2'], 'さん':['num','3'],
+  'よん':['num','4'], 'し':['num','4'], 'ご':['num','5'], 'ろく':['num','6'],
+  'なな':['num','7'], 'しち':['num','7'], 'はち':['num','8'], 'きゅう':['num','9'], 'く':['num','9'], 'じゅう':['num','10'],
+  /* 集合の記号・期待値 */
+  'しぜんすうしゅうごう':['raw','\\mathbb{N}'], 'せいすうしゅうごう':['raw','\\mathbb{Z}'],
+  'ゆうりすうしゅうごう':['raw','\\mathbb{Q}'], 'じっすうしゅうごう':['raw','\\mathbb{R}'],
+  'ふくそすうしゅうごう':['raw','\\mathbb{C}'], 'きたいち':['raw','\\mathbb{E}'],
+  'らじあん':['txt','rad','roman'],
+  /* 単位 */
+  'めーとる':['txt','m','roman'], 'せんちめーとる':['txt','cm','roman'], 'みりめーとる':['txt','mm','roman'],
+  'きろめーとる':['txt','km','roman'], 'ぐらむ':['txt','g','roman'], 'きろぐらむ':['txt','kg','roman'],
+  'みりぐらむ':['txt','mg','roman'], 'りっとる':['txt','L','roman'], 'みりりっとる':['txt','mL','roman'],
+  'びょう':['txt','s','roman'], 'ふん':['txt','min','roman'], 'じかん':['txt','h','roman'],
+  'へいほうめーとる':['raw','\\mathrm{m}^{2}'], 'へいほうせんちめーとる':['raw','\\mathrm{cm}^{2}'],
+  'りっぽうめーとる':['raw','\\mathrm{m}^{3}'], 'りっぽうせんちめーとる':['raw','\\mathrm{cm}^{3}'],
+  'きろめーとるまいじ':['raw','\\mathrm{km/h}'], 'めーとるまいびょう':['raw','\\mathrm{m/s}'],
+  'どしー':['raw','{}^{\\circ}\\mathrm{C}'], 'せっし':['raw','{}^{\\circ}\\mathrm{C}'],
+  'ぼると':['txt','V','roman'], 'あんぺあ':['txt','A','roman'], 'わっと':['txt','W','roman'],
+  'じゅーる':['txt','J','roman'], 'にゅーとん':['txt','N','roman'], 'ぱすかる':['txt','Pa','roman'],
+  'へるつ':['txt','Hz','roman'], 'けるびん':['txt','K','roman'], 'もる':['txt','mol','roman']
+};
+var DICT_KEYS = Object.keys(DICT).sort(function(a, b){ return b.length - a.length; });
+
+/* 化学元素の読み（えいち=H など） */
+var ELEMENTS = {
+  'えいちいー':'He', 'えいちじー':'Hg', 'えいち':'H',
+  'えるあい':'Li', 'びーいー':'Be', 'びー':'B', 'しーえる':'Cl', 'しーえー':'Ca', 'しーゆー':'Cu', 'しーおー':'Co', 'しー':'C',
+  'えぬいー':'Ne', 'えぬえー':'Na', 'えぬあい':'Ni', 'えぬ':'N', 'おー':'O', 'えふいー':'Fe', 'えふ':'F',
+  'えむじー':'Mg', 'えむえぬ':'Mn', 'えーえる':'Al', 'えーじー':'Ag', 'えーゆー':'Au', 'えーあーる':'Ar',
+  'えすあい':'Si', 'えすえぬ':'Sn', 'えす':'S', 'ぴーてぃー':'Pt', 'ぴーびー':'Pb', 'ぴー':'P',
+  'けー':'K', 'あい':'I', 'びーえー':'Ba', 'ぜっとえぬ':'Zn', 'ゆー':'U'
+};
+var ELEMENT_KEYS = Object.keys(ELEMENTS).sort(function(a, b){ return b.length - a.length; });
+var CHEM_NUMS = { 'わん':'1', 'つー':'2', 'すりー':'3', 'ふぉー':'4', 'ふぁいぶ':'5', 'しっくす':'6', 'せぶん':'7', 'えいと':'8', 'ないん':'9', 'てん':'10' };
+var CHEM_NUM_KEYS = Object.keys(CHEM_NUMS).sort(function(a, b){ return b.length - a.length; });
+
+function intBody(){ return G([PH(), TXT('d', 'roman'), PH()]); }
+function dictNodes(entry){
+  if (!entry) return null;
+  switch (entry[0]){
+    case 'sym': return { nodes:[OP(entry[1])] };
+    case 'raw': return { nodes:[RAW(entry[1])] };
+    case 'txt': return { nodes:[TXT(entry[1], entry[2])] };
+    case 'num': return { nodes:[NUM(entry[1])] };
+    case 'func': return { nodes:[FUNC(entry[1])], field:'arg' };
+    case 'tpl':
+      switch (entry[1]){
+        case 'frac': return { nodes:[FRAC(slotGroup(), slotGroup())], field:'numerator' };
+        case 'mixed': return { nodes:[FRAC(slotGroup(), slotGroup(), { whole: slotGroup() })], field:'whole' };
+        case 'root': return { nodes:[ROOT(slotGroup())], field:'radicand' };
+        case 'abs': return { nodes:[PAREN(slotGroup(), 'vbar')], field:'content' };
+        case 'floor': return { nodes:[PAREN(slotGroup(), 'floor')], field:'content' };
+        case 'ceil': return { nodes:[PAREN(slotGroup(), 'ceil')], field:'content' };
+        case 'norm': return { nodes:[PAREN(slotGroup(), 'norm')], field:'content' };
+        case 'int': return { nodes:[BIG('int', null, null, intBody())], field:'body' };
+        case 'lim': return { nodes:[BIG('lim', slotGroup(), null, slotGroup())], field:'lower' };
+        case 'sum': return { nodes:[BIG('sum', slotGroup(), slotGroup(), slotGroup())], field:'lower' };
+        case 'prod': return { nodes:[BIG('prod', slotGroup(), slotGroup(), slotGroup())], field:'lower' };
+        case 'binom': return { nodes:[BINOM(slotGroup(), slotGroup())], field:'top' };
+        case 'bar': return { nodes:[ACCENT('bar', slotGroup())], field:'content' };
+        case 'hat': return { nodes:[ACCENT('hat', slotGroup())], field:'content' };
+        case 'tilde': return { nodes:[ACCENT('tilde', slotGroup())], field:'content' };
+        case 'dot': return { nodes:[ACCENT('dot', slotGroup())], field:'content' };
+        case 'ddot': return { nodes:[ACCENT('ddot', slotGroup())], field:'content' };
+        case 'vec': return { nodes:[ACCENT('vec', slotGroup())], field:'content' };
+        case 'diff': return { nodes:[FRAC(G([TXT('d', 'roman')]), G([TXT('d', 'roman'), PH()])), PH()], atPlaceholder:true };
+      }
+      return null;
+  }
+  return null;
+}
+function matchDictAt(str, i){
+  for (var k = 0; k < DICT_KEYS.length; k++){
+    var key = DICT_KEYS[k];
+    if (str.substr(i, key.length) === key) return { key:key, entry:DICT[key], len:key.length };
+  }
+  return null;
+}
+
+/* ---------- 式パーサ（読み混じりの単純な式 → AST配列） ---------- */
+function parseExpr(str){
+  var nodes = [], i = 0;
+  while (i < str.length){
+    var ch = str.charAt(i);
+    if (/[0-9]/.test(ch)){
+      var d = '';
+      while (i < str.length && /[0-9.]/.test(str.charAt(i))){ d += str.charAt(i); i++; }
+      nodes.push(NUM(d)); continue;
+    }
+    if (ch === '.'){ nodes.push(NUM('.')); i++; continue; }
+    if (/[a-zA-Z]/.test(ch)){ nodes.push(TXT(ch)); i++; continue; }
+    if (ch === ' ' || ch === '　'){ i++; continue; }
+    if ('+-=<>'.indexOf(ch) >= 0){ nodes.push(OP(ch)); i++; continue; }
+    if (ch === '*'){ nodes.push(OP('\\times')); i++; continue; }
+    if (ch === '/'){ nodes.push(OP('/')); i++; continue; }
+    var m = matchDictAt(str, i);
+    if (m){ var dn = dictNodes(m.entry); if (dn) nodes = nodes.concat(dn.nodes); i += m.len; continue; }
+    i++;
+  }
+  return nodes;
+}
+
+/* ---------- カーソル（パス＋オフセット）モデル ---------- */
+function createState(profile){
+  return { root: G([]), cursor: { path: [], offset: 0 }, buffer: '', profile: profile || 'high', mode: 'math' };
+}
+function stepInto(n, s){
+  if (Array.isArray(n)) return n[s];
+  if (n && n.type === 'group' && typeof s === 'number') return n.children[s];
+  return n ? n[s] : undefined;
+}
+function resolvePath(root, path){
+  var n = root;
+  for (var i = 0; i < path.length; i++) n = stepInto(n, path[i]);
+  return n;
+}
+function curSlot(st){ return resolvePath(st.root, st.cursor.path); }
+function collectSlots(node, path, out){
+  if (!node) return out;
+  if (Array.isArray(node)){ node.forEach(function(c, i){ collectSlots(c, path.concat(i), out); }); return out; }
+  switch (node.type){
+    case 'group':
+      out.push(path);
+      node.children.forEach(function(c, i){ collectSlots(c, path.concat(i), out); });
+      break;
+    case 'fraction':
+      if (node.whole && node.whole.type === 'group') collectSlots(node.whole, path.concat('whole'), out);
+      collectSlots(node.numerator, path.concat('numerator'), out);
+      collectSlots(node.denominator, path.concat('denominator'), out);
+      break;
+    case 'root':
+      if (node.index) collectSlots(node.index, path.concat('index'), out);
+      collectSlots(node.radicand, path.concat('radicand'), out);
+      break;
+    case 'script':
+      collectSlots(node.base, path.concat('base'), out);
+      if (node.sub) collectSlots(node.sub, path.concat('sub'), out);
+      if (node.sup) collectSlots(node.sup, path.concat('sup'), out);
+      break;
+    case 'bigOperator':
+      if (node.lower) collectSlots(node.lower, path.concat('lower'), out);
+      if (node.upper) collectSlots(node.upper, path.concat('upper'), out);
+      collectSlots(node.body, path.concat('body'), out);
+      break;
+    case 'matrix': collectSlots(node.rows, path.concat('rows'), out); break;
+    case 'vector': collectSlots(node.content, path.concat('content'), out); break;
+    case 'paren': collectSlots(node.content, path.concat('content'), out); break;
+    case 'function': collectSlots(node.arg, path.concat('arg'), out); break;
+    case 'binom':
+      collectSlots(node.top, path.concat('top'), out);
+      collectSlots(node.bottom, path.concat('bottom'), out);
+      break;
+    case 'accent': collectSlots(node.content, path.concat('content'), out); break;
+  }
+  return out;
+}
+function insertNodes(st, nodes){
+  var slot = curSlot(st), off = st.cursor.offset;
+  if (slot.children[off] && slot.children[off].type === 'placeholder') slot.children.splice(off, 1);
+  var args = [off, 0].concat(nodes);
+  slot.children.splice.apply(slot.children, args);
+  st.cursor.offset = off + nodes.length;
+}
+function insertNode(st, node){ insertNodes(st, [node]); }
+function popPreviousTerm(st){
+  var slot = curSlot(st);
+  if (isEmptySlot(slot)) return null;
+  if (st.cursor.offset <= 0) return null;
+  var t = slot.children.splice(st.cursor.offset - 1, 1)[0];
+  st.cursor.offset -= 1;
+  return t;
+}
+function gotoInsertedField(st, fieldPath){
+  var idx = st.cursor.offset - 1;
+  st.cursor = { path: st.cursor.path.concat([idx].concat(fieldPath)), offset: 0 };
+}
+function hasKana(s){ return /[ぁ-んー]/.test(s); }
+function flushSimple(st){
+  if (!st.buffer) return;
+  if (!hasKana(st.buffer)){ insertNodes(st, parseExpr(st.buffer)); st.buffer = ''; }
+}
+function moveSlot(st, dir){
+  var slots = collectSlots(st.root, [], []);
+  if (!slots.length) return;
+  var cur = JSON.stringify(st.cursor.path), idx = -1;
+  for (var i = 0; i < slots.length; i++) if (JSON.stringify(slots[i]) === cur) idx = i;
+  var next = idx < 0 ? 0 : (idx + dir + slots.length) % slots.length;
+  var slot = resolvePath(st.root, slots[next]);
+  st.cursor = { path: slots[next], offset: isEmptySlot(slot) ? 0 : slot.children.length };
+}
+function escapeSlot(st){
+  var p = st.cursor.path;
+  if (!p.length){ var r = curSlot(st); st.cursor.offset = r.children.length; return; }
+  var last = p[p.length - 1], parentPath, structIndex;
+  if (typeof last === 'string'){ parentPath = p.slice(0, -2); structIndex = p[p.length - 2]; }
+  else { parentPath = p.slice(0, -1); structIndex = last; }
+  st.cursor = { path: parentPath, offset: structIndex + 1 };
+}
+function primaryContent(node){
+  if (!node) return [];
+  switch (node.type){
+    case 'fraction': return node.numerator.children;
+    case 'script': return node.base.children;
+    case 'root': return node.radicand.children;
+    case 'paren': return node.content.children;
+    case 'function': return node.arg.children;
+    case 'vector': return node.content.children;
+    case 'bigOperator': return node.body.children;
+    case 'matrix': return (node.rows[0] && node.rows[0][0]) ? node.rows[0][0].children : [];
+    case 'binom': return node.top.children;
+    case 'accent': return node.content.children;
+    case 'group': return node.children;
+  }
+  return [];
+}
+function dissolveStructure(st){
+  var p = st.cursor.path;
+  if (!p.length) return;
+  var last = p[p.length - 1], parentPath, structIndex, structNode;
+  if (typeof last === 'string'){ parentPath = p.slice(0, -2); structIndex = p[p.length - 2]; structNode = resolvePath(st.root, p.slice(0, -1)); }
+  else { parentPath = p.slice(0, -1); structIndex = last; structNode = resolvePath(st.root, p); }
+  var parent = resolvePath(st.root, parentPath);
+  var content = primaryContent(structNode).filter(function(c){ return c.type !== 'placeholder'; });
+  var args = [structIndex, 1].concat(content);
+  parent.children.splice.apply(parent.children, args);
+  st.cursor = { path: parentPath, offset: structIndex + content.length };
+}
+function backspace(st){
+  if (st.buffer){ st.buffer = st.buffer.slice(0, -1); return; }
+  var slot = curSlot(st);
+  if (st.cursor.offset > 0){
+    slot.children.splice(st.cursor.offset - 1, 1);
+    st.cursor.offset -= 1;
+    return;
+  }
+  if (!st.cursor.path.length) return;
+  if (isEmptySlot(slot)){ dissolveStructure(st); return; }
+  moveSlot(st, -1);
+}
+
+/* ---------- 読み変換 ---------- */
+function tryChem(b){
+  var i = 0, formula = '', elements = 0, hasSub = false;
+  while (i < b.length){
+    var matched = false;
+    for (var k = 0; k < ELEMENT_KEYS.length; k++){
+      var key = ELEMENT_KEYS[k];
+      if (b.substr(i, key.length) === key){ formula += ELEMENTS[key]; elements++; i += key.length; matched = true; break; }
+    }
+    if (matched) continue;
+    for (var j = 0; j < CHEM_NUM_KEYS.length; j++){
+      var nk = CHEM_NUM_KEYS[j];
+      if (b.substr(i, nk.length) === nk){ formula += CHEM_NUMS[nk]; hasSub = true; i += nk.length; matched = true; break; }
+    }
+    if (matched) continue;
+    if (/[0-9]/.test(b.charAt(i))){ formula += b.charAt(i); hasSub = true; i++; continue; }
+    return null;
+  }
+  if (elements >= 1 && (elements >= 2 || hasSub)) return formula;
+  return null;
+}
+function convertBuffer(st){
+  var b = st.buffer;
+  if (!b) return false;
+  var m, node;
+  /* しぐま */
+  if ((m = b.match(/^しぐま\s*(.+?)\s*から\s*(.+)$/))){
+    node = BIG('sum', G(parseExpr(m[1])), G(parseExpr(m[2])), slotGroup());
+    st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['body']); return true;
+  }
+  if (b === 'しぐま'){
+    node = BIG('sum', slotGroup(), slotGroup(), slotGroup());
+    st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['lower']); return true;
+  }
+  /* いんてぐらる */
+  if ((m = b.match(/^いんてぐらる\s*(.+?)\s*から\s*(.+)$/))){
+    node = BIG('int', G(parseExpr(m[1])), G(parseExpr(m[2])), intBody());
+    st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['body']); return true;
+  }
+  if (b === 'いんてぐらる'){
+    node = BIG('int', slotGroup(), slotGroup(), intBody());
+    st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['lower']); return true;
+  }
+  /* りみっと */
+  if ((m = b.match(/^りみっと\s*([a-zA-Z])\s*(?:は|が|→|へ)?\s*(.+)$/))){
+    var lower = G([TXT(m[1]), OP('\\to')].concat(parseExpr(m[2])));
+    node = BIG('lim', lower, null, slotGroup());
+    st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['body']); return true;
+  }
+  /* ばあいわけ */
+  if (b === 'ばあいわけ'){
+    node = MAT([[slotGroup(), slotGroup()], [slotGroup(), slotGroup()]], 'cases');
+    st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['rows', 0, 0]); return true;
+  }
+  /* ぎょうれつ */
+  if ((m = b.match(/^ぎょうれつ\s*(\d)\s*(?:x|×|かける)\s*(\d)$/)) || b === 'ぎょうれつ'){
+    var r = m ? parseInt(m[1], 10) : 2, c = m ? parseInt(m[2], 10) : 2, rows = [], ri, ci;
+    for (ri = 0; ri < r; ri++){ var row = []; for (ci = 0; ci < c; ci++) row.push(slotGroup()); rows.push(row); }
+    node = MAT(rows, 'paren');
+    st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['rows', 0, 0]); return true;
+  }
+  /* べくとる */
+  if ((m = b.match(/^べくとる\s*(.+)$/))){
+    node = VEC(G(parseExpr(m[1])), st.profile === 'high' ? 'arrow_over' : 'bold');
+    st.buffer = ''; insertNode(st, node); return true;
+  }
+  /* 分数（ぶんの）・帯分数 */
+  var bi = b.indexOf('ぶんの');
+  if (bi >= 0){
+    var left = b.slice(0, bi), right = b.slice(bi + 3);
+    if (!right) return false;
+    var whole = null, denStr = left, wm;
+    if ((wm = left.match(/^(\d+)と(.+)$/))){ whole = NUM(wm[1]); denStr = wm[2]; }
+    else if (left.charAt(0) === 'と'){ var prevW = popPreviousTerm(st); if (prevW) whole = prevW; denStr = left.slice(1); }
+    var denNodes;
+    if (denStr){ denNodes = parseExpr(denStr); }
+    else { var prev = popPreviousTerm(st); if (!prev) return false; denNodes = [prev]; }
+    if (!denNodes.length) return false;
+    var numNodes = parseExpr(right);
+    if (!numNodes.length) return false;
+    node = FRAC(G(numNodes), G(denNodes), whole ? { whole: whole, style: 'mixed' } : {});
+    st.buffer = ''; insertNode(st, node); return true;
+  }
+  /* 根号・N乗根（指数が直前の数として入力済みの場合） */
+  if ((m = b.match(/^じょうこん\s*(?:るーと|へいほうこん)\s*(.*)$/)) || b === 'じょうこん'){
+    var prevIdx = popPreviousTerm(st);
+    var idxFromPrev = (prevIdx && prevIdx.type === 'number') ? G([prevIdx]) : undefined;
+    if (prevIdx && !idxFromPrev) insertNode(st, prevIdx);
+    if (b === 'じょうこん' || !m[1]){
+      node = ROOT(slotGroup(), idxFromPrev);
+      st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['radicand']); return true;
+    }
+    node = ROOT(G(parseExpr(m[1])), idxFromPrev);
+    st.buffer = ''; insertNode(st, node); return true;
+  }
+  /* 根号・N乗根 */
+  if ((m = b.match(/^(?:(\d+)\s*じょうこん\s*)?(?:るーと|へいほうこん)\s*(.*)$/))){
+    var idxNode = m[1] ? G([NUM(m[1])]) : undefined;
+    if (m[2]){ node = ROOT(G(parseExpr(m[2])), idxNode); st.buffer = ''; insertNode(st, node); return true; }
+    node = ROOT(slotGroup(), idxNode);
+    st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['radicand']); return true;
+  }
+  if ((m = b.match(/^(\d+)\s*じょうこん$/))){
+    node = ROOT(slotGroup(), G([NUM(m[1])]));
+    st.buffer = ''; insertNode(st, node); gotoInsertedField(st, ['radicand']); return true;
+  }
+  /* 累乗の後置（にじょう・さんじょう） */
+  if ((m = b.match(/^(.*?)の?(にじょう|さんじょう)$/))){
+    var inner = parseExpr(m[1]);
+    var baseNode = null;
+    if (inner.length){ baseNode = inner[inner.length - 1]; inner = inner.slice(0, -1); }
+    else { baseNode = popPreviousTerm(st); }
+    if (baseNode){
+      var sc = SCRIPT(G([baseNode]), G([NUM(m[2] === 'にじょう' ? '2' : '3')]));
+      st.buffer = '';
+      if (inner.length) insertNodes(st, inner);
+      insertNode(st, sc);
+      return true;
+    }
+    return false;
+  }
+  /* 化学式 */
+  var chem = tryChem(b);
+  if (chem){ st.buffer = ''; insertNode(st, CHEM(chem)); return true; }
+  /* 辞書の完全一致 */
+  if (DICT[b]){
+    var dn = dictNodes(DICT[b]);
+    if (dn){
+      st.buffer = ''; insertNodes(st, dn.nodes);
+      if (dn.field) gotoInsertedField(st, [dn.field]);
+      else if (dn.atPlaceholder) st.cursor.offset -= 1;
+      return true;
+    }
+  }
+  /* かなを含まない単純な式 */
+  if (!hasKana(b)){ insertNodes(st, parseExpr(b)); st.buffer = ''; return true; }
+  return false;
+}
+
+/* ---------- キー操作エンジン ---------- */
+/* 文の続きがある語（しぐま k=1 から n 等）は Space で確定せず、読みの続きとして扱う */
+var PHRASE_STARTS = ['しぐま', 'いんてぐらる', 'ぎょうれつ'];
+var OPKEYS = { '+':'+', '-':'-', '=':'=', '<':'<', '>':'>', '*':'\\times' };
+function insertOperatorDirect(st, key){
+  var p = st.cursor.path, last = p[p.length - 1];
+  if ((last === 'sup' || last === 'sub') && st.cursor.offset >= 0) escapeSlot(st);
+  insertNode(st, OP(OPKEYS[key]));
+}
+function applyStructural(st, key){
+  var slot = curSlot(st), prev, node, last;
+  if (key === '/'){
+    prev = popPreviousTerm(st);
+    node = FRAC(prev ? G([prev]) : slotGroup(), slotGroup());
+    insertNode(st, node);
+    gotoInsertedField(st, [prev ? 'denominator' : 'numerator']);
+    return;
+  }
+  if (key === '^' || key === '_'){
+    var field = key === '^' ? 'sup' : 'sub';
+    last = st.cursor.path[st.cursor.path.length - 1];
+    if (last === 'sup' || last === 'sub') escapeSlot(st);
+    slot = curSlot(st);
+    var before = slot.children[st.cursor.offset - 1];
+    if (before && before.type === 'script'){
+      if (!before[field]){ before[field] = slotGroup(); }
+      st.cursor = { path: st.cursor.path.concat([st.cursor.offset - 1, field]), offset: isEmptySlot(before[field]) ? 0 : before[field].children.length };
+      return;
+    }
+    prev = popPreviousTerm(st);
+    node = SCRIPT(prev ? G([prev]) : slotGroup());
+    node[field] = slotGroup();
+    insertNode(st, node);
+    gotoInsertedField(st, [field]);
+    return;
+  }
+  if (key === '('){
+    node = PAREN(slotGroup(), 'round');
+    insertNode(st, node);
+    gotoInsertedField(st, ['content']);
+    return;
+  }
+  if (key === ')'){
+    if (st.cursor.path.length) escapeSlot(st);
+    return;
+  }
+}
+function handleKey(st, key){
+  if (key === 'ControlM'){ st.mode = st.mode === 'math' ? 'text' : 'math'; return; }
+  if (st.mode !== 'math') return;
+  if (key === 'Tab' || key === 'ShiftTab'){
+    if (st.buffer && !convertBuffer(st)) flushSimple(st);
+    st.buffer = '';
+    moveSlot(st, key === 'Tab' ? 1 : -1);
+    return;
+  }
+  if (key === 'Backspace'){ backspace(st); return; }
+  if (key === 'Enter'){ if (st.buffer) convertBuffer(st); return; }
+  if (key === ' '){
+    if (st.buffer){
+      if (PHRASE_STARTS.indexOf(st.buffer) < 0 && convertBuffer(st)) return;
+      if (hasKana(st.buffer)){ st.buffer += ' '; return; }
+      st.buffer = '';
+    }
+    escapeSlot(st);
+    return;
+  }
+  if (key === 'ArrowRight'){
+    if (st.buffer){
+      if (PHRASE_STARTS.indexOf(st.buffer) < 0 && convertBuffer(st)) return;
+      if (hasKana(st.buffer)) return;
+      flushSimple(st);
+    }
+    var slot = curSlot(st);
+    if (st.cursor.offset < slot.children.length) st.cursor.offset += 1;
+    else escapeSlot(st);
+    return;
+  }
+  if (key === 'ArrowLeft'){
+    if (st.cursor.offset > 0) st.cursor.offset -= 1;
+    return;
+  }
+  if (key === '/' || key === '^' || key === '_' || key === '(' || key === ')'){
+    if (st.buffer){
+      if (hasKana(st.buffer)){ if (!convertBuffer(st)) return; }
+      else flushSimple(st);
+    }
+    applyStructural(st, key);
+    return;
+  }
+  if (Object.prototype.hasOwnProperty.call(OPKEYS, key)){
+    if (st.buffer && hasKana(st.buffer)){
+      if (convertBuffer(st)){ insertOperatorDirect(st, key); return; }
+      st.buffer += key;
+      return;
+    }
+    flushSimple(st);
+    insertOperatorDirect(st, key);
+    return;
+  }
+  if (key.length === 1){
+    st.buffer += key;
+    if (!hasKana(st.buffer)) flushSimple(st);
+    return;
+  }
+}
+
+globalThis.KMS = {
+  G: G, PH: PH, slotGroup: slotGroup, NUM: NUM, TXT: TXT, OP: OP, RAW: RAW,
+  FRAC: FRAC, ROOT: ROOT, SCRIPT: SCRIPT, BIG: BIG, MAT: MAT, VEC: VEC, PAREN: PAREN,
+  FUNC: FUNC, CHEM: CHEM, BINOM: BINOM, ACCENT: ACCENT,
+  isEmptySlot: isEmptySlot, toLaTeX: toLaTeX, chemLatex: chemLatex,
+  DICT: DICT, ELEMENTS: ELEMENTS, parseExpr: parseExpr,
+  createState: createState, resolvePath: resolvePath, curSlot: curSlot,
+  collectSlots: collectSlots, insertNodes: insertNodes, insertNode: insertNode,
+  convertBuffer: convertBuffer, handleKey: handleKey
+};
+// ===== KMS CORE END =====
+</script>
+<script>
+/* MLGPLAIN START */
+/* AST -> math-lesson-generator 平文表記への変換器。
+   mathomml.py の文法が正本。変換できない構造は errors に入れる。 */
+(function(){
+'use strict';
+var SUPD = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+var OP_MAP = {
+  '+':'+','-':'-','=':'=', '<':'<','>':'>', ':':':', ',':',', '°':'°', '/':'/',
+  '\\times':'×','\\div':'÷','\\pm':'±','\\%':'%','\\pi':'π','\\ell':'ℓ',
+  '\\triangle':'△','\\angle':'∠','\\rightarrow':'→','\\cdots':'…'
+};
+/* mathomml._MATH_CHARS + ユニコード上付き + 空白 */
+var ALLOWED = {};
+'0123456789.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-=×÷*/^_()<>:,±√πℓ△∠°□→…%\' '.split('').forEach(function(c){ ALLOWED[c] = 1; });
+Object.keys(SUPD).forEach(function(d){ ALLOWED[SUPD[d]] = 1; });
+
+function Ctx(){ return { errors: [], warnings: [] }; }
+function err(ctx, m){ if (ctx.errors.indexOf(m) < 0) ctx.errors.push(m); }
+function warn(ctx, m){ if (ctx.warnings.indexOf(m) < 0) ctx.warnings.push(m); }
+
+/* スロット（group または単一ノード）の変換結果。shape は括弧要否の判定用 */
+function convSlot(x, ctx){
+  if (!x) return { text:'', shape:{ n:0, singleType:null } };
+  if (x.type === 'group') return convChildren(x.children, ctx);
+  return { text: convNode(x, ctx), shape:{ n:1, singleType:x.type } };
+}
+function convChildren(children, ctx){
+  var parts = [], shape = slotShape(children);
+  children.forEach(function(c){ parts.push(convNode(c, ctx)); });
+  return { text: parts.join(''), shape: shape };
+}
+function slotShape(children){
+  if (!children || !children.length) return { n:0, singleType:null };
+  if (children.length === 1){
+    var c = children[0];
+    if (c.type === 'group') return slotShape(c.children);
+    return { n:1, singleType:c.type };
+  }
+  return { n:children.length, singleType:null };
+}
+/* 分数・累乗の被演算子として使える形にする（mathomml の _parse_factor の消費に合わせる） */
+function operandText(slot, ctx){
+  var s = slot.shape;
+  if (s.n === 0){ err(ctx, '未入力の欄（□）があります。すべての欄を埋めてから挿入してください'); return '□'; }
+  if (s.n === 1 && (s.singleType === 'number' || s.singleType === 'text' ||
+      s.singleType === 'placeholder' || s.singleType === 'paren' || s.singleType === 'root'))
+    return slot.text;
+  return '(' + slot.text + ')';
+}
+function bareOrParen(slot, ctx, bareTypes){
+  var s = slot.shape;
+  if (s.n === 0){ err(ctx, '未入力の欄（□）があります。すべての欄を埋めてから挿入してください'); return '□'; }
+  if (s.n === 1 && bareTypes.indexOf(s.singleType) >= 0) return slot.text;
+  return '(' + slot.text + ')';
+}
+function convNode(n, ctx){
+  if (!n) return '';
+  switch (n.type){
+    case 'group': return convChildren(n.children, ctx).text;
+    case 'placeholder':
+      /* □ は mathomml では「演算子」扱いで、分数の分子・分母や指数では
+         構造が崩れる（例：□/□ は分数にならない）。未入力のまま挿入しない */
+      err(ctx, '未入力の欄（□）があります。すべての欄を埋めてから挿入してください');
+      return '□';
+    case 'number':
+      if (!/^[0-9.]+$/.test(n.value)) err(ctx, '数字「' + n.value + '」はこのアプリの表記では使えません');
+      return n.value;
+    case 'text': {
+      var i, ch;
+      for (i = 0; i < n.value.length; i++){
+        ch = n.value.charAt(i);
+        if (!/[A-Za-z0-9]/.test(ch) && !ALLOWED[ch])
+          err(ctx, '文字「' + ch + '」はこのアプリの表記では使えません');
+      }
+      return n.value;
+    }
+    case 'operator': {
+      if (OP_MAP.hasOwnProperty(n.symbol)) return OP_MAP[n.symbol];
+      err(ctx, '記号「' + n.symbol + '」はこのアプリの表記では表せません');
+      return '';
+    }
+    case 'raw':
+      err(ctx, 'その記号はこのアプリの表記では表せません');
+      return '';
+    case 'fraction': {
+      var num = convSlot(n.numerator, ctx), den = convSlot(n.denominator, ctx);
+      var f = operandText(num, ctx) + '/' + operandText(den, ctx);
+      if (n.whole){
+        var w = convSlot(n.whole, ctx);
+        return (w.text || '□') + ' ' + f;
+      }
+      return f;
+    }
+    case 'root': {
+      if (n.index) err(ctx, 'N乗根（3乗根など）はこのアプリの表記では表せません');
+      var rad = convSlot(n.radicand, ctx);
+      var rs = rad.shape;
+      if (rs.n === 0){ err(ctx, '未入力の欄（□）があります。すべての欄を埋めてから挿入してください'); return '√□'; }
+      if (rs.n === 1 && (rs.singleType === 'number' || rs.singleType === 'text' ||
+          rs.singleType === 'placeholder' || rs.singleType === 'paren')) return '√' + rad.text;
+      if (rs.n === 1 && rs.singleType === 'script'){
+        /* √x^2 は √(x²) と同じ意味になる（mathomml の sqrt 分岐） */
+        return '√' + rad.text;
+      }
+      return '√(' + rad.text + ')';
+    }
+    case 'script': {
+      if (n.sub) err(ctx, '下付きはこのアプリの表記では表せません');
+      var base = convSlot(n.base, ctx);
+      var bt = bareOrParen(base, ctx, ['number','text','placeholder','paren','root']);
+      if (!n.sup) return bt;
+      var sup = convSlot(n.sup, ctx);
+      if (sup.shape.n === 0){ err(ctx, '指数が未入力です'); return bt; }
+      if (!/^[0-9]+$/.test(sup.text)){
+        err(ctx, '指数は数字のみ対応しています（x^n のような指数は表せません）');
+        return bt;
+      }
+      return bt + sup.text.split('').map(function(d){ return SUPD[d]; }).join('');
+    }
+    case 'bigOperator': {
+      var bm = { sum:'Σ（総和記号）', prod:'∏（総積記号）', int:'∫（積分）', lim:'lim（極限）' };
+      err(ctx, (bm[n.symbol] || 'その記号') + 'はこのアプリの表記では表せません');
+      return '';
+    }
+    case 'matrix':
+      if (n.bracket === 'cases')
+        /* 連立方程式は eq1/eq2 + add_system_equations（Word の eqArr ブレース）の
+           既存経路に委ねる。2行テキストに変換しても q_edited 扱いになり
+           Word のブレース経路が使われないため、エディタの対象から外す */
+        err(ctx, '場合分け（連立方程式の大きな括弧）はこのアプリの表記では表せません。連立方程式は単元「中2_連立方程式」の生成機能で作ってください');
+      else
+        err(ctx, '行列はこのアプリの表記では表せません');
+      return '';
+    case 'vector':
+      err(ctx, 'ベクトルはこのアプリの表記では表せません');
+      return '';
+    case 'paren': {
+      if (n.kind === 'round') return '(' + convSlot(n.content, ctx).text + ')';
+      if (n.kind === 'vbar') err(ctx, '絶対値の縦棒はこのアプリの表記では表せません');
+      else if (n.kind === 'floor' || n.kind === 'ceil') err(ctx, 'ガウス記号はこのアプリの表記では表せません');
+      else if (n.kind === 'square') err(ctx, '角括弧 [ ] はこのアプリの表記では表せません');
+      else if (n.kind === 'brace') err(ctx, '中括弧 { } はこのアプリの表記では表せません');
+      else if (n.kind === 'norm') err(ctx, 'ノルムはこのアプリの表記では表せません');
+      else err(ctx, 'その括弧はこのアプリの表記では表せません');
+      return '';
+    }
+    case 'function':
+      return n.name + '(' + convSlot(n.arg, ctx).text + ')';
+    case 'chemical':
+      warn(ctx, '化学式は下付きではなく通常の数字で挿入されます');
+      return n.formula;
+    case 'binom':
+      err(ctx, '組み合わせの記号（nCk）はこのアプリの表記では表せません');
+      return '';
+    case 'accent':
+      err(ctx, '上線・帽子などの修飾はこのアプリの表記では表せません');
+      return '';
+    default:
+      err(ctx, 'その構造はこのアプリの表記では表せません');
+      return '';
+  }
+}
+function astToPlain(root){
+  var ctx = Ctx();
+  var r = convSlot(root, ctx);
+  var text = r.text;
+  if (!text && !ctx.errors.length) ctx.errors.push('数式が空です');
+  for (var i = 0; i < text.length; i++){
+    if (!ALLOWED[text.charAt(i)])
+      err(ctx, '文字「' + text.charAt(i) + '」はこのアプリの表記では使えません');
+  }
+  return { text:text, errors:ctx.errors, warnings:ctx.warnings };
+}
+window.MLGPlain = { astToPlain: astToPlain, OP_MAP: OP_MAP };
+})();
+/* MLGPLAIN END */
+</script>
+<script>
+/* 数式入力エディタ（モーダル）の UI。Koto エンジン（window.KMS）を使う */
+(function(){
+'use strict';
+var K = window.KMS;
+var overlay, viewEl, statusEl, yomiEl, candEl, plainEl, warnEl, insertBtn, targetLabelEl;
+var st = null, targetField = null, selStart = 0, selEnd = 0;
+
+var TPL_LABELS = { frac:'分数', mixed:'帯分数', root:'根号', abs:'絶対値', floor:'ガウス記号',
+  ceil:'天井関数', norm:'ノルム', binom:'組み合わせ', bar:'上線', hat:'帽子', tilde:'チルダ',
+  dot:'ドット', ddot:'ダブルドット', vec:'ベクトル', int:'積分', lim:'極限', sum:'総和', prod:'総積', diff:'微分' };
+var ENG_DICT = {
+  sqrt:{ feed:'るーと', conv:true, sub:'根号 √' },
+  root:{ feed:'るーと', conv:true, sub:'根号 √' },
+  frac:{ feed:'ぶんすう', conv:true, sub:'分数' },
+  pi:{ feed:'ぱい', conv:true, sub:'π' },
+  times:{ feed:'*', conv:false, sub:'×' },
+  div:{ feed:'わる', conv:true, sub:'÷' },
+  pm:{ feed:'ぷらすまいなす', conv:true, sub:'±' },
+  sin:{ feed:'さいん', conv:true, sub:'sin' },
+  cos:{ feed:'こさいん', conv:true, sub:'cos' },
+  tan:{ feed:'たんじぇんと', conv:true, sub:'tan' },
+  log:{ feed:'ろぐ', conv:true, sub:'log' },
+  ln:{ feed:'えるえぬ', conv:true, sub:'ln' }
+};
+
+function $(id){ return document.getElementById(id); }
+function slotName(path){
+  if (!path.length) return '本文';
+  var names = { numerator:'分子', denominator:'分母', sup:'上付き', sub:'下付き', radicand:'根号の中',
+    index:'根の指数', lower:'下限', upper:'上限', body:'本体', content:'中身', arg:'引数',
+    base:'土台', top:'上段', bottom:'下段', whole:'整数部分' };
+  for (var i = path.length - 1; i >= 0; i--)
+    if (typeof path[i] === 'string' && names[path[i]]) return names[path[i]];
+  return '入力枠';
+}
+function buildPreviewRoot(state){
+  var root = JSON.parse(JSON.stringify(state.root));
+  var slots = K.collectSlots(root, [], []);
+  var curKey = JSON.stringify(state.cursor.path);
+  slots.forEach(function(p){
+    var g = K.resolvePath(root, p);
+    if (!g || g.type !== 'group') return;
+    var isCur = JSON.stringify(p) === curKey;
+    if (K.isEmptySlot(g)){
+      g.children = [K.RAW('\\square' + (isCur ? '\\textcolor{blue}{\\vert}' : ''))];
+    } else {
+      g.children = g.children.map(function(c){ return c.type === 'placeholder' ? K.RAW('\\square') : c; });
+      if (isCur) g.children.splice(Math.min(state.cursor.offset, g.children.length), 0, K.RAW('\\textcolor{blue}{\\vert}'));
+    }
+  });
+  if (root.children.length === 0) root.children = [K.RAW('\\textcolor{blue}{\\vert}')];
+  return root;
+}
+function feedString(str, convert){
+  for (var i = 0; i < str.length; i++) K.handleKey(st, str.charAt(i));
+  if (convert) K.handleKey(st, 'Enter');
+  render();
+}
+function labelFor(entry){
+  if (!entry) return '';
+  switch (entry[0]){
+    case 'sym': return window.MLGPlain.OP_MAP[entry[1]] || entry[1];
+    case 'raw': return entry[1];
+    case 'txt': return entry[1];
+    case 'num': return entry[1];
+    case 'func': return entry[1];
+    case 'tpl': return TPL_LABELS[entry[1]] || 'テンプレート';
+  }
+  return '';
+}
+function computeCandidates(v){
+  var out = [];
+  if (!v) return out;
+  var keys, i;
+  if (/^[ぁ-んー]/.test(v)){
+    keys = Object.keys(K.DICT).filter(function(k){ return k.indexOf(v) === 0 && k !== v; });
+    keys.sort(function(a, b){ return a.length - b.length; });
+    for (i = 0; i < Math.min(keys.length, 8); i++)
+      out.push({ key: keys[i], sub: labelFor(K.DICT[keys[i]]), feed: keys[i], conv: true });
+    if (v.indexOf('ぶんの') >= 0)
+      out.push({ key: v, sub: '分数に変換（Enterでも同じ）', feed: v, conv: true, special: true });
+  } else if (/^[a-z]+$/.test(v)){
+    keys = Object.keys(ENG_DICT).filter(function(k){ return k.indexOf(v) === 0; });
+    for (i = 0; i < keys.length; i++)
+      out.push({ key: keys[i], sub: ENG_DICT[keys[i]].sub, feed: ENG_DICT[keys[i]].feed, conv: ENG_DICT[keys[i]].conv });
+  }
+  return out;
+}
+function renderCandidates(){
+  var v = yomiEl.value;
+  var list = computeCandidates(v);
+  candEl.innerHTML = '';
+  if (!list.length){ candEl.classList.remove('open'); return; }
+  list.forEach(function(c){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = c.key;
+    var s = document.createElement('small');
+    s.textContent = c.sub;
+    b.appendChild(s);
+    b.addEventListener('click', function(){
+      yomiEl.value = '';
+      feedString(c.feed, c.conv);
+      yomiEl.focus();
+    });
+    candEl.appendChild(b);
+  });
+  candEl.classList.add('open');
+}
+function render(){
+  var latex = K.toLaTeX(buildPreviewRoot(st));
+  if (window.katex){
+    try { window.katex.render(latex, viewEl, { throwOnError: false, trust: true }); }
+    catch (e){ viewEl.innerHTML = '<span class="raw-latex"></span>'; viewEl.firstChild.textContent = latex; }
+  } else {
+    viewEl.innerHTML = '<span class="raw-latex"></span>';
+    viewEl.firstChild.textContent = latex;
+  }
+  var parts = [];
+  if (st.buffer) parts.push('読み変換中：「' + st.buffer + '」');
+  parts.push('入力枠：' + slotName(st.cursor.path));
+  statusEl.textContent = parts.join('　／　');
+  var res = window.MLGPlain.astToPlain(st.root);
+  plainEl.textContent = res.text || '（まだ入力がありません）';
+  warnEl.innerHTML = '';
+  res.errors.forEach(function(m){
+    var li = document.createElement('li');
+    li.className = 'err'; li.textContent = '✕ ' + m;
+    warnEl.appendChild(li);
+  });
+  res.warnings.forEach(function(m){
+    var li = document.createElement('li');
+    li.className = 'warn'; li.textContent = '△ ' + m;
+    warnEl.appendChild(li);
+  });
+  insertBtn.disabled = res.errors.length > 0 || !res.text;
+  renderCandidates();
+}
+function onViewKey(e){
+  var key = null;
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'm' || e.key === 'M')) return;
+  else if (e.key === 'Tab') key = e.shiftKey ? 'ShiftTab' : 'Tab';
+  else if (e.key === 'Backspace') key = 'Backspace';
+  else if (e.key === 'Enter') key = 'Enter';
+  else if (e.key === ' ') key = ' ';
+  else if (e.key === 'ArrowRight') key = 'ArrowRight';
+  else if (e.key === 'ArrowLeft') key = 'ArrowLeft';
+  else if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey) key = e.key;
+  if (key === null) return;
+  e.preventDefault();
+  K.handleKey(st, key);
+  render();
+}
+function openMathEditor(fieldName){
+  var f = document.getElementsByName(fieldName)[0];
+  if (!f) return;
+  targetField = f;
+  try { selStart = f.selectionStart != null ? f.selectionStart : f.value.length; selEnd = f.selectionEnd != null ? f.selectionEnd : f.value.length; }
+  catch (e){ selStart = selEnd = f.value.length; }
+  var label = fieldName.replace(/^q_/, '問').replace(/^hint_/, 'ヒント').replace(/^ans_/, '答え');
+  targetLabelEl.textContent = '（' + label + ' の欄へ挿入）';
+  st = K.createState('middle');
+  yomiEl.value = '';
+  overlay.classList.add('open');
+  overlay.setAttribute('aria-hidden', 'false');
+  render();
+  yomiEl.focus();
+}
+function closeEditor(){
+  overlay.classList.remove('open');
+  overlay.setAttribute('aria-hidden', 'true');
+  if (targetField) targetField.focus();
+  targetField = null; st = null;
+}
+function insertPlain(){
+  if (!st || !targetField) return;
+  var res = window.MLGPlain.astToPlain(st.root);
+  if (res.errors.length || !res.text) return;
+  var v = targetField.value;
+  targetField.value = v.slice(0, selStart) + res.text + v.slice(selEnd);
+  var pos = selStart + res.text.length;
+  closeEditor();
+  try { targetField.setSelectionRange(pos, pos); } catch (e) {}
+  targetField.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function init(){
+  overlay = $('meOverlay'); viewEl = $('meView'); statusEl = $('meStatus');
+  yomiEl = $('meYomi'); candEl = $('meCand'); plainEl = $('mePlain');
+  warnEl = $('meWarn'); insertBtn = $('meInsert'); targetLabelEl = $('meTargetLabel');
+  viewEl.addEventListener('keydown', onViewKey);
+  viewEl.addEventListener('click', function(){ viewEl.focus(); });
+  yomiEl.addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){
+      e.preventDefault();
+      var v = yomiEl.value;
+      if (!v) return;
+      yomiEl.value = '';
+      feedString(v, true);
+      viewEl.focus();
+    }
+  });
+  yomiEl.addEventListener('input', renderCandidates);
+  $('meConvert').addEventListener('click', function(){
+    var v = yomiEl.value;
+    if (!v) return;
+    yomiEl.value = '';
+    feedString(v, true);
+    viewEl.focus();
+  });
+  document.querySelectorAll('.me-tpl button').forEach(function(b){
+    b.addEventListener('click', function(){
+      feedString(b.getAttribute('data-feed'), b.getAttribute('data-conv') === '1');
+      viewEl.focus();
+    });
+  });
+  insertBtn.addEventListener('click', insertPlain);
+  $('meClear').addEventListener('click', function(){ st = K.createState('middle'); yomiEl.value = ''; render(); viewEl.focus(); });
+  $('meCancel').addEventListener('click', closeEditor);
+  overlay.addEventListener('click', function(e){ if (e.target === overlay) closeEditor(); });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && overlay.classList.contains('open')) closeEditor();
+  });
+}
+window.openMathEditor = openMathEditor;
+window.MLGEditor = { init: init };
+document.addEventListener('DOMContentLoaded', init);
+})();
+</script>

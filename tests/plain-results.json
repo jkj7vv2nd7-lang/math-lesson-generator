@@ -1,0 +1,308 @@
+[
+  {
+    "name": "二次方程式",
+    "plain": "x²+3x-4=0",
+    "errors": [],
+    "warnings": [],
+    "expectText": "x²+3x-4=0",
+    "expectErr": false
+  },
+  {
+    "name": "分数の読み",
+    "plain": "2/3",
+    "errors": [],
+    "warnings": [],
+    "expectText": "2/3",
+    "expectErr": false
+  },
+  {
+    "name": "帯分数",
+    "plain": "1 2/3",
+    "errors": [],
+    "warnings": [],
+    "expectText": "1 2/3",
+    "expectErr": false
+  },
+  {
+    "name": "根号",
+    "plain": "√2",
+    "errors": [],
+    "warnings": [],
+    "expectText": "√2",
+    "expectErr": false
+  },
+  {
+    "name": "根号は直後の項だけ",
+    "plain": "√3+4",
+    "errors": [],
+    "warnings": [],
+    "expectText": "√3+4",
+    "expectErr": false
+  },
+  {
+    "name": "根号の中身は括弧",
+    "plain": "√(3+4)",
+    "errors": [],
+    "warnings": [],
+    "expectText": "√(3+4)",
+    "expectErr": false
+  },
+  {
+    "name": "累乗の後置",
+    "plain": "x²",
+    "errors": [],
+    "warnings": [],
+    "expectText": "x²",
+    "expectErr": false
+  },
+  {
+    "name": "スラッシュ分数",
+    "plain": "a/b",
+    "errors": [],
+    "warnings": [],
+    "expectText": "a/b",
+    "expectErr": false
+  },
+  {
+    "name": "括弧付き分数",
+    "plain": "(x+1)/(y+2)",
+    "errors": [],
+    "warnings": [],
+    "expectText": "(x+1)/(y+2)",
+    "expectErr": false
+  },
+  {
+    "name": "累乗を分子に（Spaceで枠を出る）",
+    "plain": "(x²)/3",
+    "errors": [],
+    "warnings": [],
+    "expectText": "(x²)/3",
+    "expectErr": false
+  },
+  {
+    "name": "分数は直前の項だけ",
+    "plain": "2x/3",
+    "errors": [],
+    "warnings": [],
+    "expectText": "2x/3",
+    "expectErr": false
+  },
+  {
+    "name": "円周率付き",
+    "plain": "8/(3π)",
+    "errors": [],
+    "warnings": [],
+    "expectText": "8/(3π)",
+    "expectErr": false
+  },
+  {
+    "name": "一次関数",
+    "plain": "y=ax²",
+    "errors": [],
+    "warnings": [],
+    "expectText": "y=ax²",
+    "expectErr": false
+  },
+  {
+    "name": "sin関数",
+    "plain": "sin(x)",
+    "errors": [],
+    "warnings": [],
+    "expectText": "sin(x)",
+    "expectErr": false
+  },
+  {
+    "name": "化学式",
+    "plain": "H2O",
+    "errors": [],
+    "warnings": [
+      "化学式は下付きではなく通常の数字で挿入されます"
+    ],
+    "expectText": "H2O",
+    "expectErr": false
+  },
+  {
+    "name": "入れ子分数（分子）",
+    "plain": "(2/3)/4",
+    "errors": [],
+    "warnings": [],
+    "expectText": "(2/3)/4",
+    "expectErr": false
+  },
+  {
+    "name": "根号の中の分数",
+    "plain": "√(2/3)",
+    "errors": [],
+    "warnings": [],
+    "expectText": "√(2/3)",
+    "expectErr": false
+  },
+  {
+    "name": "根号の中の累乗",
+    "plain": "√x²",
+    "errors": [],
+    "warnings": [],
+    "expectText": "√x²",
+    "expectErr": false
+  },
+  {
+    "name": "空の分数テンプレートは不可",
+    "plain": "□/□",
+    "errors": [
+      "未入力の欄（□）があります。すべての欄を埋めてから挿入してください"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "帯分数テンプレート（未入力）は不可",
+    "plain": "1 □/□",
+    "errors": [
+      "未入力の欄（□）があります。すべての欄を埋めてから挿入してください"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "sin関数（引数未入力）は不可",
+    "plain": "sin(□)",
+    "errors": [
+      "未入力の欄（□）があります。すべての欄を埋めてから挿入してください"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "指数の中の分数は不可",
+    "plain": "x",
+    "errors": [
+      "指数は数字のみ対応しています（x^n のような指数は表せません）"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "3乗根は不可",
+    "plain": "√2",
+    "errors": [
+      "N乗根（3乗根など）はこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "総和は不可",
+    "plain": "",
+    "errors": [
+      "Σ（総和記号）はこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "積分は不可",
+    "plain": "",
+    "errors": [
+      "∫（積分）はこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "極限は不可",
+    "plain": "",
+    "errors": [
+      "lim（極限）はこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "ベクトルは不可",
+    "plain": "",
+    "errors": [
+      "ベクトルはこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "場合分けは不可",
+    "plain": "",
+    "errors": [
+      "場合分け（連立方程式の大きな括弧）はこのアプリの表記では表せません。連立方程式は単元「中2_連立方程式」の生成機能で作ってください"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "行列は不可",
+    "plain": "",
+    "errors": [
+      "行列はこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "下付きは不可",
+    "plain": "x",
+    "errors": [
+      "下付きはこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "指数が文字は不可",
+    "plain": "x",
+    "errors": [
+      "指数は数字のみ対応しています（x^n のような指数は表せません）"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "絶対値の縦棒は不可",
+    "plain": "",
+    "errors": [
+      "絶対値の縦棒はこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "角括弧は不可",
+    "plain": "",
+    "errors": [
+      "角括弧 [ ] はこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  },
+  {
+    "name": "不等号≤は不可",
+    "plain": "",
+    "errors": [
+      "記号「\\leq」はこのアプリの表記では表せません"
+    ],
+    "warnings": [],
+    "expectText": null,
+    "expectErr": true
+  }
+]

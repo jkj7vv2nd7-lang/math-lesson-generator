@@ -295,12 +295,12 @@ select, input[type=text], input[type=number] { width:100%; padding:8px; border:1
     {% for p in problems %}
     <div class="qcard">
       <div class="qq"><span class="qno">問{{ p.no }}</span> <span class="meta">{{ p.kind or '' }}</span><br>
-        <textarea name="q_{{ p.no }}" rows="4">{{ p.q }}</textarea>
+        <textarea name="q_{{ p.no }}" rows="4">{{ p.q }}</textarea><br><button type="button" class="me-btn" onclick="openMathEditor('q_{{ p.no }}')">数式</button>
         {% if p.fig_img %}<br><img src="{{ p.fig_img }}" alt="問題の図" style="max-width:220px;border:1px solid #cbd5e0;border-radius:6px">{% endif %}
         {% if p.q_tex %}<div class="texview"><span class="tv-label">数式の組版イメージ（Word出力ではWord数式=OMMLで組版： 分数・√・累乗が構造化されます）</span>{{ p.q_tex }}{% if p.ans_tex %}<br>答え：{{ p.ans_tex }}{% endif %}</div>{% endif %}</div>
       <div class="qa">
-        <textarea name="hint_{{ p.no }}" rows="2">{{ p.hint }}</textarea><br>
-        <input name="ans_{{ p.no }}" value="{{ p.answer }}"><br>
+        <textarea name="hint_{{ p.no }}" rows="2">{{ p.hint }}</textarea> <button type="button" class="me-btn" onclick="openMathEditor('hint_{{ p.no }}')">数式</button><br>
+        <input name="ans_{{ p.no }}" value="{{ p.answer }}"> <button type="button" class="me-btn" onclick="openMathEditor('ans_{{ p.no }}')">数式</button><br>
         <span class="steps">{{ p.steps|join(' → ') }}</span><br>
         <label style="font-size:12px;color:#4a5568">この問題に付ける図（取り込み図ストックから）</label>
         <select name="fig_{{ p.no }}" style="width:100%;padding:6px;border:1px dashed #a0aec0;border-radius:4px">
@@ -408,5 +408,6 @@ function jumpToFirst(){
 }
 document.addEventListener('DOMContentLoaded', ()=>{ snapshotUnits(); updTopics(); });
 </script>
+{% include "_math_editor.html" %}
 </body>
 </html>
